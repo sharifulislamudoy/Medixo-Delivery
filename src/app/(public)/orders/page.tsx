@@ -25,7 +25,7 @@ export default async function DeliveryBoyOrdersPage() {
   if (!deliveryBoy?.deliveryCode) {
     return (
       <div className="text-center py-12">
-        <p className="text-gray-600">You have not been assigned any delivery area yet.</p>
+        <p className="text-gray-600">You have not been assigned any delivery code yet.</p>
       </div>
     );
   }
@@ -52,7 +52,7 @@ export default async function DeliveryBoyOrdersPage() {
         <h1 className="text-3xl font-bold text-gray-800">My Deliveries</h1>
         <div className="text-left sm:text-right">
           <p className="text-lg font-medium text-gray-600">{today}</p>
-          <p className="text-sm text-gray-500">Total Orders: {orders.length}</p>
+          <p className="text-sm text-gray-500">{deliveryBoy.deliveryCode.code} · Total orders: {orders.length}</p>
         </div>
       </div>
       <DeliveryBoyOrdersClient initialOrders={orders} />

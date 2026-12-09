@@ -20,7 +20,7 @@ export default async function ReturnPage({
   const deliveryBoy = await view("public-orders-id-return-user-findUnique");
 
   if (!deliveryBoy?.deliveryCodeId) {
-    return <div className="text-center py-12">No delivery area assigned.</div>;
+    return <div className="text-center py-12">No delivery code assigned.</div>;
   }
 
   const order = await view("public-orders-id-return-order-findUnique", { id });
