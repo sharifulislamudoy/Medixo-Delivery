@@ -3,6 +3,17 @@ import {createContext,useContext,useEffect,useState} from "react";
 type Session = {user:{id:string; name:string; email:string; role:string}};
 type State = {data:Session|null; status:"loading"|"authenticated"|"unauthenticated"};
 const Context=createContext<State>({data:null,status:"loading"});
+
+// How often a signed-in page re-checks its session. When an admin changes the password,
+// all sessions are deleted on the server, and the next check signs this browser out.
+const SESSION_CHECK_MS=30_000;
+
+async function endSession(){
+  // Clears the session cookie, then shows the sign-in page with a notice.
+  await fetch("/api/auth/logout",{method:"POST"}).catch(()=>{});
+  location.replace("/login?reason=signed-out");
+}
+
 export function SessionProvider({children}:{children:React.ReactNode}){
   const [state,setState]=useState<State>({data:null,status:"loading"});
   useEffect(()=>{
@@ -12,6 +23,25 @@ export function SessionProvider({children}:{children:React.ReactNode}){
     }).catch(()=>{if(active)setState({data:null,status:"unauthenticated"})});
     return ()=>{active=false};
   },[]);
+
+  // Only while signed in: re-check on a timer and whenever the tab becomes visible again.
+  useEffect(()=>{
+    if(state.status!=="authenticated") return;
+    let ended=false;
+    const check=async()=>{
+      if(ended || document.visibilityState==="hidden") return;
+      try{
+        const r=await fetch("/api/auth/me",{cache:"no-store"});
+        if(r.status===401 && !ended){ended=true; endSession();}
+      }catch{/* offline: try again on the next tick */}
+    };
+    const timer=setInterval(check,SESSION_CHECK_MS);
+    const onVisible=()=>{if(document.visibilityState==="visible") check();};
+    document.addEventListener("visibilitychange",onVisible);
+    window.addEventListener("focus",check);
+    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",onVisible);window.removeEventListener("focus",check);};
+  },[state.status]);
+
   return <Context.Provider value={state}>{children}</Context.Provider>;
 }
 export function useSession(){return useContext(Context)}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import toast from "react-hot-toast";
+import PasswordRules, { isStrongPassword } from "@/components/PasswordRules";
 
 export default function DeliveryBoyRegisterPage() {
   const router = useRouter();
@@ -19,6 +20,10 @@ export default function DeliveryBoyRegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!isStrongPassword(form.password)) {
+      toast.error("Password does not meet all the requirements");
+      return;
+    }
     setIsLoading(true);
     const toastId = toast.loading("Creating account...");
 
@@ -154,6 +159,7 @@ export default function DeliveryBoyRegisterPage() {
                 className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F9D8F]/50 focus:border-[#0F9D8F] transition-all duration-200 text-black"
                 required
               />
+              <PasswordRules password={form.password} />
             </div>
 
             {/* Vehicle dropdown */}
@@ -176,7 +182,7 @@ export default function DeliveryBoyRegisterPage() {
 
             <motion.button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || !isStrongPassword(form.password)}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               className={`relative w-full bg-gradient-to-r from-[#156A98] to-[#0F9D8F] text-white py-3 rounded-lg font-medium overflow-hidden group ${
