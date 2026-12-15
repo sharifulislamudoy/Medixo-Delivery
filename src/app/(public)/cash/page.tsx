@@ -48,25 +48,26 @@ export default async function CashPage() {
 
   for (const order of orders) {
     const orderReturnedValue = order.items.reduce(
-      (sum, item) => sum + item.returnedQuantity * item.price,
+      (sum, item) => sum + (item.returnedQuantity + item.faultReturnQuantity) * item.price,
       0
     );
 
     if (orderReturnedValue > 0) {
       returnedTotal += orderReturnedValue;
       for (const item of order.items) {
-        if (item.returnedQuantity > 0) {
+        const back = item.returnedQuantity + item.faultReturnQuantity;
+        if (back > 0) {
           const key = item.productId;
-          const value = item.returnedQuantity * item.price;
+          const value = back * item.price;
           const existing = returnedItemsMap.get(key);
           if (existing) {
-            existing.totalReturned += item.returnedQuantity;
+            existing.totalReturned += back;
             existing.totalValue += value;
           } else {
             returnedItemsMap.set(key, {
               productName: item.product.name,
               productImage: item.product.image,
-              totalReturned: item.returnedQuantity,
+              totalReturned: back,
               totalValue: value,
             });
           }
@@ -79,7 +80,8 @@ export default async function CashPage() {
     }
 
     if (order.status === "DELIVERED" && order.paymentStatus === "PAID") {
-      collectedTotal += order.totalAmount - orderReturnedValue;
+      // totalAmount is already the amount to collect (returns, missing and offer taken out)
+      collectedTotal += order.totalAmount;
     }
   }
 

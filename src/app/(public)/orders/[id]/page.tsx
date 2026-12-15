@@ -59,20 +59,41 @@ export default async function DeliveryBoyOrderDetailPage({
                 </div>
                 <div className="flex-1">
                   <p className="font-medium text-gray-800">{item.product.name}</p>
-                  <p className="text-sm text-gray-500">Qty: {item.quantity}</p>
+                  <p className="text-sm text-gray-500">
+                    Qty: {item.quantity}
+                    {item.shortQuantity > 0 && <span className="text-orange-600"> · Not found: {item.shortQuantity}</span>}
+                    {item.missingQuantity > 0 && <span className="text-purple-600"> · Missing: {item.missingQuantity}</span>}
+                    {item.returnedQuantity + item.faultReturnQuantity > 0 && (
+                      <span className="text-red-600"> · Returned: {item.returnedQuantity + item.faultReturnQuantity}</span>
+                    )}
+                  </p>
                 </div>
                 <div className="text-right">
-                  <p className="font-semibold text-[#0F9D8F]">৳{(item.price * item.quantity).toFixed(2)}</p>
+                  <p className="font-semibold text-[#0F9D8F]">৳{((Math.round(item.price * 100) * item.quantity) / 100).toFixed(2)}</p>
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Total */}
-        <div className="border-t pt-4 flex justify-between font-bold text-lg">
-          <span>Total</span>
-          <span className="text-[#0F9D8F]">৳{order.totalAmount.toFixed(2)}</span>
+        {/* Total: worked out on the server from the lines (same as the invoice) */}
+        <div className="border-t pt-4 space-y-1">
+          {order.originalTotal != null && order.originalTotal !== order.totalAmount && (
+            <div className="flex justify-between text-sm text-gray-600">
+              <span>Ordered</span>
+              <span>৳{order.originalTotal.toFixed(2)}</span>
+            </div>
+          )}
+          {order.discountAmount > 0 && (
+            <div className="flex justify-between text-sm text-gray-600">
+              <span>Offer</span>
+              <span>−৳{order.discountAmount.toFixed(2)}</span>
+            </div>
+          )}
+          <div className="flex justify-between font-bold text-lg">
+            <span>Collect</span>
+            <span className="text-[#0F9D8F]">৳{order.totalAmount.toFixed(2)}</span>
+          </div>
         </div>
       </div>
     </div>

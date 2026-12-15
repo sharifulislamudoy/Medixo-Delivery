@@ -6,12 +6,18 @@ import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, RotateCcw, Truck, XCircle } from "lucide-react";
 import toast from "react-hot-toast";
+import { taka, useInvoicePreview } from "@/lib/useInvoicePreview";
+
+type Reason = "CUSTOMER" | "OUR_FAULT";
 
 interface OrderItem {
   id: string;
   productId: string;
   quantity: number;
   returnedQuantity: number;
+  missingQuantity: number;
+  shortQuantity: number;
+  faultReturnQuantity: number;
   price: number;
   product: {
     id: string;
@@ -40,8 +46,12 @@ export default function ReturnClient({ order }: Props) {
   const [showDeliverConfirm, setShowDeliverConfirm] = useState(false);
   const [showFullReturnConfirm, setShowFullReturnConfirm] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState<"DUE" | "PAID">("PAID");
+  // Why each product came back: decides whether the customer keeps the 1% offer
+  const [reasons, setReasons] = useState<Record<string, Reason>>({});
 
-  const maxReturnable = (item: OrderItem) => item.quantity - item.returnedQuantity;
+  // Boxes still with the customer (not found / missing / already returned are not counted)
+  const maxReturnable = (item: OrderItem) =>
+    item.quantity - item.returnedQuantity - item.missingQuantity - item.shortQuantity - item.faultReturnQuantity;
 
   const updateQuantity = (productId: string, delta: number) => {
     setReturnQuantities((prev) => {
@@ -55,9 +65,13 @@ export default function ReturnClient({ order }: Props) {
 
   const anyReturn = Object.values(returnQuantities).some((q) => q > 0);
   const totalRefund = order.items.reduce(
-    (sum, item) => sum + (returnQuantities[item.productId] || 0) * item.price,
+    (sum, item) => sum + Math.round(item.price * 100) * (returnQuantities[item.productId] || 0),
     0
-  );
+  ) / 100;
+  const itemsToReturn = Object.entries(returnQuantities)
+    .filter(([_, qty]) => qty > 0)
+    .map(([productId, returnedQuantity]) => ({ productId, returnedQuantity, reason: reasons[productId] ?? "CUSTOMER" }));
+  const { preview } = useInvoicePreview(`/api/deliveryboy/orders/${order.id}/deliver-with-return`, { items: itemsToReturn });
 
   // Handle full return (without delivery)
   const handleFullReturn = async () => {
@@ -81,10 +95,6 @@ export default function ReturnClient({ order }: Props) {
 
   // Handle partial return + delivery
   const handleDeliver = async () => {
-    const itemsToReturn = Object.entries(returnQuantities)
-      .filter(([_, qty]) => qty > 0)
-      .map(([productId, returnedQuantity]) => ({ productId, returnedQuantity }));
-
     setLoading(true);
     try {
       const res = await fetch(`/api/deliveryboy/orders/${order.id}/deliver-with-return`, {
@@ -154,7 +164,9 @@ export default function ReturnClient({ order }: Props) {
                     {item.product.name}
                   </p>
                   <p className="text-xs sm:text-sm text-gray-500">
-                    Ordered: {item.quantity} | Returned: {item.returnedQuantity}
+                    Ordered: {item.quantity} | With customer: {maxQty}
+                    {item.returnedQuantity + item.faultReturnQuantity > 0 && ` | Returned: ${item.returnedQuantity + item.faultReturnQuantity}`}
+                    {item.missingQuantity > 0 && ` | Missing: ${item.missingQuantity}`}
                   </p>
                   <p className="text-xs sm:text-sm text-gray-500">৳{item.price}</p>
                 </div>
@@ -181,21 +193,59 @@ export default function ReturnClient({ order }: Props) {
                 </div>
                 <div className="text-right w-16 sm:w-24">
                   <p className="font-semibold text-[#0F9D8F] text-sm sm:text-base">
-                    ৳{(currentQty * item.price).toFixed(2)}
+                    {taka((Math.round(item.price * 100) * currentQty) / 100)}
                   </p>
                 </div>
+                {currentQty > 0 && (
+                  <div className="w-full flex gap-2 text-xs sm:text-sm">
+                    {([
+                      ["CUSTOMER", "Customer doesn't want"],
+                      ["OUR_FAULT", "Our mistake (wrong / damaged / expiry)"],
+                    ] as [Reason, string][]).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setReasons((prev) => ({ ...prev, [item.productId]: value }))}
+                        className={`flex-1 rounded-lg border px-2 py-1.5 ${
+                          (reasons[item.productId] ?? "CUSTOMER") === value
+                            ? "border-[#0F9D8F] bg-[#0F9D8F]/10 text-[#0F9D8F] font-medium"
+                            : "border-gray-300 text-gray-600"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
 
-        {/* Total refund if any */}
-        {anyReturn && (
-          <div className="border-t mt-4 sm:mt-6 pt-3 sm:pt-4 flex justify-between items-center font-bold text-base sm:text-lg">
-            <span className="text-gray-800">Total Refund</span>
-            <span className="text-[#0F9D8F]">৳{totalRefund.toFixed(2)}</span>
+        {/* What to collect, worked out by the server */}
+        <div className="border-t mt-4 sm:mt-6 pt-3 sm:pt-4 space-y-1 text-sm sm:text-base">
+          {anyReturn && (
+            <div className="flex justify-between text-gray-600">
+              <span>Returned value</span>
+              <span>−{taka(totalRefund)}</span>
+            </div>
+          )}
+          {preview && preview.invoice.discount > 0 && (
+            <div className="flex justify-between text-gray-600">
+              <span>Offer (1%)</span>
+              <span>−{taka(preview.invoice.discount)}</span>
+            </div>
+          )}
+          {preview && preview.before.offerApplies && !preview.invoice.offerApplies && (
+            <p className="text-xs text-amber-700">
+              Customer's own returns bring the order to ৳4,000 or less, so the 1% offer is removed.
+            </p>
+          )}
+          <div className="flex justify-between items-center font-bold text-base sm:text-lg">
+            <span className="text-gray-800">Collect from customer</span>
+            <span className="text-[#0F9D8F]">{preview ? taka(preview.invoice.total) : "…"}</span>
           </div>
-        )}
+        </div>
 
         {/* Action buttons */}
         <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 mt-4 sm:mt-6">
@@ -286,6 +336,11 @@ export default function ReturnClient({ order }: Props) {
                 Mark order <span className="font-semibold">{order.invoiceNo}</span> as delivered
                 {anyReturn ? " with selected returns" : ""}?
               </p>
+              {preview && (
+                <p className="text-sm text-gray-700 mb-4">
+                  Collect: <span className="font-bold text-[#0F9D8F]">{taka(preview.invoice.total)}</span>
+                </p>
+              )}
               <div className="mb-4 sm:mb-6">
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Payment Status

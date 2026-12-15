@@ -6,6 +6,7 @@ import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
 import toast from "react-hot-toast";
+import { taka, useInvoicePreview } from "@/lib/useInvoicePreview";
 
 interface OrderItem {
   id: string;
@@ -13,6 +14,8 @@ interface OrderItem {
   quantity: number;
   returnedQuantity: number;
   missingQuantity: number;
+  shortQuantity: number;
+  faultReturnQuantity: number;
   price: number;
   product: {
     id: string;
@@ -40,8 +43,9 @@ export default function MissingClient({ order }: Props) {
   const [loading, setLoading] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
+  // Boxes that should be in the bag (not found / missing / returned already taken out)
   const maxMissing = (item: OrderItem) =>
-    item.quantity - item.returnedQuantity - item.missingQuantity;
+    item.quantity - item.returnedQuantity - item.missingQuantity - item.shortQuantity - item.faultReturnQuantity;
 
   const updateQuantity = (productId: string, delta: number) => {
     setMissingQuantities((prev) => {
@@ -55,9 +59,14 @@ export default function MissingClient({ order }: Props) {
 
   const anyMissing = Object.values(missingQuantities).some((q) => q > 0);
   const totalMissingValue = order.items.reduce(
-    (sum, item) => sum + (missingQuantities[item.productId] || 0) * item.price,
+    (sum, item) => sum + Math.round(item.price * 100) * (missingQuantities[item.productId] || 0),
     0
-  );
+  ) / 100;
+  const { preview } = useInvoicePreview(`/api/deliveryboy/orders/${order.id}/deliver-with-missing`, {
+    items: Object.entries(missingQuantities)
+      .filter(([_, qty]) => qty > 0)
+      .map(([productId, missingQuantity]) => ({ productId, missingQuantity })),
+  });
 
   const handleRecordMissing = async () => {
     const itemsToMark = Object.entries(missingQuantities)
@@ -128,7 +137,7 @@ export default function MissingClient({ order }: Props) {
                     {item.product.name}
                   </p>
                   <p className="text-xs sm:text-sm text-gray-500">
-                    Qty: {item.quantity} | Returned: {item.returnedQuantity} | Missing: {item.missingQuantity}
+                    Qty: {item.quantity} | Returned: {item.returnedQuantity + item.faultReturnQuantity} | Missing: {item.missingQuantity}
                   </p>
                   <p className="text-xs sm:text-sm text-gray-500">৳{item.price}</p>
                 </div>
@@ -162,12 +171,24 @@ export default function MissingClient({ order }: Props) {
           })}
         </div>
 
-        {anyMissing && (
-          <div className="border-t mt-4 sm:mt-6 pt-3 sm:pt-4 flex justify-between items-center font-bold text-base sm:text-lg">
-            <span className="text-gray-800">Total Missing Value</span>
-            <span className="text-[#0F9D8F]">৳{totalMissingValue.toFixed(2)}</span>
+        <div className="border-t mt-4 sm:mt-6 pt-3 sm:pt-4 space-y-1 text-sm sm:text-base">
+          {anyMissing && (
+            <div className="flex justify-between text-gray-600">
+              <span>Missing value (our mistake: customer keeps the offer)</span>
+              <span>−{taka(totalMissingValue)}</span>
+            </div>
+          )}
+          {preview && preview.invoice.discount > 0 && (
+            <div className="flex justify-between text-gray-600">
+              <span>Offer (1%)</span>
+              <span>−{taka(preview.invoice.discount)}</span>
+            </div>
+          )}
+          <div className="flex justify-between items-center font-bold text-base sm:text-lg">
+            <span className="text-gray-800">Collect from customer</span>
+            <span className="text-[#0F9D8F]">{preview ? taka(preview.invoice.total) : "…"}</span>
           </div>
-        )}
+        </div>
 
         <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 mt-4 sm:mt-6">
           <button
@@ -213,7 +234,8 @@ export default function MissingClient({ order }: Props) {
               </p>
               {anyMissing && (
                 <p className="text-sm text-gray-600 mb-4">
-                  Missing value: <span className="font-bold">৳{totalMissingValue.toFixed(2)}</span>
+                  Missing value: <span className="font-bold">{taka(totalMissingValue)}</span>
+                  {preview && <> · Collect: <span className="font-bold text-[#0F9D8F]">{taka(preview.invoice.total)}</span></>}
                 </p>
               )}
               <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
