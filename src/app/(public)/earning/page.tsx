@@ -68,25 +68,28 @@ export default function DeliveryBoyEarningPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
-      <h1 className="text-3xl font-bold text-gray-800 mb-6">My Earnings</h1>
-
-      <div className="flex justify-end mb-4">
-        <div className="flex items-center gap-3">
-          <label className="text-gray-700 font-medium">Month:</label>
-          <input
-            type="month"
-            value={selectedMonth}
-            onChange={handleMonthChange}
-            className="border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-[#0F9D8F] outline-none text-black"
-          />
-        </div>
+    <div className="mx-auto max-w-3xl space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-slate-900">Earnings</h1>
+        <input
+          type="month"
+          value={selectedMonth}
+          onChange={handleMonthChange}
+          className="rounded-xl bg-white px-3 py-2 text-slate-900 shadow-sm ring-1 ring-slate-100 outline-none"
+        />
       </div>
+      <section className="rounded-2xl bg-gradient-to-br from-[#156A98] to-[#0F9D8F] p-5 text-white shadow-md">
+        <p className="text-sm text-white/80">Total for {data.month}</p>
+        <p className="mt-1 text-4xl font-bold">৳{data.totalEarnings.toLocaleString("en-IN")}</p>
+        <p className="mt-1 text-xs text-white/80">
+          {data.deliveryCount} deliveries · ৳{data.totalDeliveredValue.toLocaleString("en-IN", { maximumFractionDigits: 0 })} delivered
+        </p>
+      </section>
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-white rounded-xl shadow-lg p-6 space-y-6"
+        className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-100 space-y-6"
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>

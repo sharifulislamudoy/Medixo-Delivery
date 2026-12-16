@@ -1,98 +1,146 @@
-import { getServerSession } from "@/lib/server";
-import { redirect } from "next/navigation";
-import { view } from "@/lib/server";
-import { startOfToday, endOfToday } from "date-fns";
-import CashSummaryClient from "@/components/deliveryboy/CashSummaryClient";
+"use client";
+// Today: cash in my hand, what I delivered, today's deliveries left due, boxes to hand back,
+// and what shops on my route still owe (to see only: the office receives dues).
+import { useEffect, useState } from "react";
+import { Banknote, Phone, RotateCcw, Truck, Wallet } from "lucide-react";
+import { taka } from "@/lib/money";
 
+type Today = {
+  date: string;
+  cash: number;
+  deliveredOrders: number;
+  returnedOrders: number;
+  deliveredTotal: number;
+  payments: { id: string; amount: number; createdAt: string; note: string | null; order: { invoiceNo: string } | null; user: { name: string; shopName: string | null } }[];
+  returnedItems: { name: string; qty: number; value: number }[];
+  dueOrders: { id: string; invoiceNo: string; shop: string; total: number; paid: number; due: number }[];
+  dueToday: number;
+};
+type Dues = { total: number; customers: { id: string; name: string; shopName: string | null; phone: string; address: string; due: number }[] };
 
-export default async function CashPage() {
-  const session = await getServerSession();
-  if (!session?.user || session.user.role !== "DELIVERY_BOY") {
-    redirect("/login");
-  }
-
-  // Get delivery boy's assigned delivery code
-  const deliveryBoy = await view("public-cash-user-findUnique");
-
-  if (!deliveryBoy?.deliveryCodeId) {
-    // No delivery code – show empty state
-    return (
-      <div className="p-6">
-        <h1 className="text-2xl font-bold mb-4">Today's Cash Summary</h1>
-        <p className="text-gray-500">
-          You are not assigned to any delivery code yet.
-        </p>
-      </div>
-    );
-  }
-
-  const todayStart = startOfToday();
-  const todayEnd = endOfToday();
-
-  // Fetch orders for today
-  const orders = await view("public-cash-order-findMany");
-
-  // Compute totals and returned items
-  let assignedTotal = 0;
-  let collectedTotal = 0;
-  let returnedTotal = 0;
-  const returnedItemsMap = new Map<
-    string,
-    {
-      productName: string;
-      productImage: string;
-      totalReturned: number;
-      totalValue: number;
-    }
-  >();
-
-  for (const order of orders) {
-    const orderReturnedValue = order.items.reduce(
-      (sum, item) => sum + (item.returnedQuantity + item.faultReturnQuantity) * item.price,
-      0
-    );
-
-    if (orderReturnedValue > 0) {
-      returnedTotal += orderReturnedValue;
-      for (const item of order.items) {
-        const back = item.returnedQuantity + item.faultReturnQuantity;
-        if (back > 0) {
-          const key = item.productId;
-          const value = back * item.price;
-          const existing = returnedItemsMap.get(key);
-          if (existing) {
-            existing.totalReturned += back;
-            existing.totalValue += value;
-          } else {
-            returnedItemsMap.set(key, {
-              productName: item.product.name,
-              productImage: item.product.image,
-              totalReturned: back,
-              totalValue: value,
-            });
-          }
-        }
-      }
-    }
-
-    if (order.status === "SHIPPED") {
-      assignedTotal += order.totalAmount;
-    }
-
-    if (order.status === "DELIVERED" && order.paymentStatus === "PAID") {
-      // totalAmount is already the amount to collect (returns, missing and offer taken out)
-      collectedTotal += order.totalAmount;
-    }
-  }
-
-  const returnedItems = Array.from(returnedItemsMap.values());
+export default function CashPage() {
+  const [t, setT] = useState<Today | null>(null);
+  const [d, setD] = useState<Dues | null>(null);
+  const load = () => {
+    fetch("/api/rider/today", { cache: "no-store" }).then((r) => r.ok && r.json()).then((x) => x && setT(x));
+    fetch("/api/rider/dues", { cache: "no-store" }).then((r) => r.ok && r.json()).then((x) => x && setD(x));
+  };
+  useEffect(load, []);
 
   return (
-    <CashSummaryClient
-      assignedTotal={assignedTotal}
-      collectedTotal={collectedTotal}
-      returnedTotal={returnedTotal}
-      returnedItems={returnedItems}
-    />
+    <div className="space-y-5">
+      <section className="rounded-2xl bg-gradient-to-br from-[#156A98] to-[#0F9D8F] p-5 text-white shadow-md">
+        <p className="flex items-center gap-1.5 text-sm text-white/80">
+          <Banknote size={16} /> Cash in hand today
+        </p>
+        <p className="mt-1 text-4xl font-bold">{t ? taka(t.cash) : "–"}</p>
+        <p className="mt-1 text-xs text-white/80">Hand this to the office at the end of the day</p>
+        <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
+          <div className="rounded-xl bg-white/15 py-2">
+            <div className="text-xl font-bold">{t?.deliveredOrders ?? "–"}</div>
+            <div className="text-[11px] text-white/80">Delivered</div>
+          </div>
+          <div className="rounded-xl bg-white/15 py-2">
+            <div className="text-xl font-bold">{t?.returnedOrders ?? "–"}</div>
+            <div className="text-[11px] text-white/80">Returned</div>
+          </div>
+          <div className="rounded-xl bg-white/15 py-2">
+            <div className="truncate px-1 text-base font-bold sm:text-xl">{t ? taka(t.deliveredTotal) : "–"}</div>
+            <div className="text-[11px] text-white/80">Delivered value</div>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid gap-5 md:grid-cols-2">
+        <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
+          <h2 className="mb-2 flex items-center gap-2 font-semibold">
+            <Truck size={18} className="text-[#0F9D8F]" /> Money taken today
+          </h2>
+          {t && t.payments.length === 0 && <p className="py-4 text-sm text-slate-500">Nothing yet.</p>}
+          <ul className="divide-y text-sm">
+            {t?.payments.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-slate-800">{p.user.shopName || p.user.name}</p>
+                  <p className="text-xs text-slate-500">
+                    {p.order ? `#${p.order.invoiceNo}` : "Old due"} · {new Date(p.createdAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                  </p>
+                </div>
+                <span className="font-semibold text-slate-900">{taka(p.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
+          <h2 className="mb-2 flex items-center gap-2 font-semibold">
+            <RotateCcw size={18} className="text-red-500" /> Boxes to hand back
+          </h2>
+          {t && t.returnedItems.length === 0 && <p className="py-4 text-sm text-slate-500">No returns today.</p>}
+          <ul className="divide-y text-sm">
+            {t?.returnedItems.map((r) => (
+              <li key={r.name} className="flex items-center justify-between gap-3 py-2">
+                <span className="min-w-0 truncate text-slate-800">{r.name}</span>
+                <span className="shrink-0 text-slate-600">
+                  <b className="text-slate-900">{r.qty}</b> · {taka(r.value)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      {t && t.dueOrders.length > 0 && (
+        <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-semibold">
+              <Wallet size={18} className="text-amber-600" /> Left due today
+            </h2>
+            <span className="text-sm font-semibold text-amber-700">{taka(t.dueToday)}</span>
+          </div>
+          <ul className="divide-y text-sm">
+            {t.dueOrders.map((o) => (
+              <li key={o.id} className="flex items-center justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-slate-900">{o.shop}</p>
+                  <p className="text-xs text-slate-500">
+                    #{o.invoiceNo} · {taka(o.total)}
+                    {o.paid > 0 ? ` · paid ${taka(o.paid)}` : ""}
+                  </p>
+                </div>
+                <span className="shrink-0 font-bold text-amber-700">{taka(o.due)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
+        <div className="mb-1 flex items-center justify-between">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <Wallet size={18} className="text-amber-600" /> Shops on my route that owe money
+          </h2>
+          {d && <span className="text-sm font-semibold text-amber-700">{taka(d.total)}</span>}
+        </div>
+        <p className="mb-2 text-xs text-slate-500">The office receives dues (bank or office). If a shop gives you money for a due, take it to the office and they will write it down.</p>
+        {d && d.customers.length === 0 && <p className="py-4 text-sm text-slate-500">No shop owes money. 🎉</p>}
+        <ul className="divide-y">
+          {d?.customers.map((c) => (
+            <li key={c.id} className="flex items-start justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <p className="truncate font-medium text-slate-900">{c.shopName || c.name}</p>
+                <p className="truncate text-xs text-slate-500">{c.address}</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <p className="font-bold text-amber-700">{taka(c.due)}</p>
+                <a href={`tel:${c.phone}`} className="rounded-lg border border-slate-200 p-1.5 text-slate-600" aria-label="Call">
+                  <Phone size={15} />
+                </a>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
   );
 }
