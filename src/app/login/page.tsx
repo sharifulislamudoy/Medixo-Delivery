@@ -5,7 +5,10 @@ export default function Login(){
   const [error,setError]=useState(""); const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   useEffect(()=>{
-    if(new URLSearchParams(location.search).get("reason")==="signed-out")
+    const reason=new URLSearchParams(location.search).get("reason");
+    if(reason==="other-device")
+      setNotice("This account was signed in on another device, so it was signed out here. One account works on one device at a time.");
+    else if(reason==="signed-out")
       setNotice("You have been signed out. If your password was changed, sign in with the new password.");
   },[]);
   async function submit(e:FormEvent<HTMLFormElement>){

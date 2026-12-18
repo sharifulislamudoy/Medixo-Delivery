@@ -8,10 +8,10 @@ const Context=createContext<State>({data:null,status:"loading"});
 // all sessions are deleted on the server, and the next check signs this browser out.
 const SESSION_CHECK_MS=30_000;
 
-async function endSession(){
+async function endSession(reason:"signed-out"|"other-device"){
   // Clears the session cookie, then shows the sign-in page with a notice.
   await fetch("/api/auth/logout",{method:"POST"}).catch(()=>{});
-  location.replace("/login?reason=signed-out");
+  location.replace("/login?reason="+reason);
 }
 
 export function SessionProvider({children}:{children:React.ReactNode}){
@@ -32,7 +32,12 @@ export function SessionProvider({children}:{children:React.ReactNode}){
       if(ended || document.visibilityState==="hidden") return;
       try{
         const r=await fetch("/api/auth/me",{cache:"no-store"});
-        if(r.status===401 && !ended){ended=true; endSession();}
+        if(r.status===401 && !ended){
+          ended=true;
+          // One device per account: the server says when this one was replaced by a sign-in elsewhere.
+          const body=await r.json().catch(()=>null);
+          endSession(body?.message==="SIGNED_IN_ELSEWHERE"?"other-device":"signed-out");
+        }
       }catch{/* offline: try again on the next tick */}
     };
     const timer=setInterval(check,SESSION_CHECK_MS);
