@@ -1,9 +1,12 @@
 {
-  "name": "Medixo",
-  "short_name": "Medixo",
-  "description": "B2B Pharmaceutical Marketplace",
-  "start_url": "/",
+  "id": "/",
+  "name": "Medixo Delivery",
+  "short_name": "Medixo Delivery",
+  "description": "Medixo delivery man app: today's orders, cash and earnings",
+  "start_url": "/orders",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#ffffff",
   "theme_color": "#0F9D8F",
   "icons": [

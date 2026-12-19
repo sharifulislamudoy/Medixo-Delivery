@@ -35,7 +35,20 @@ type Loaded = {
   advance: number;
 };
 type Invoice = { gross: number; ourSide: number; customerReturns: number; billed: number; offerApplies: boolean; discount: number; total: number };
-type Summary = { status: "DELIVERED" | "RETURNED"; invoice: Invoice; previousDue: number; orderDue: number; totalDue: number; collected: number; orderDueAfter: number; dueAfter: number };
+type Summary = {
+  status: "DELIVERED" | "RETURNED";
+  invoice: Invoice;
+  previousDue: number;
+  orderDue: number;
+  /** this order + old due: the most that can be taken */
+  totalDue: number;
+  collected: number;
+  forOrder?: number;
+  forOldDue?: number;
+  orderDueAfter: number;
+  previousDueAfter?: number;
+  dueAfter: number;
+};
 type Change = { missing: number; returned: number; fault: number };
 
 const kept = (l: Line) => l.quantity - l.shortQuantity - l.missingQuantity - l.returnedQuantity - l.faultReturnQuantity;
@@ -112,19 +125,23 @@ export default function DeliverPage({ params }: { params: Promise<{ id: string }
   const allBack = summary?.status === "RETURNED";
   const thisOrder = summary ? (allBack ? 0 : summary.invoice.total) : 0;
   const took = collected === "" ? 0 : Number(collected);
-  const tooMuch = !!summary && (!Number.isFinite(took) || took < 0 || paisa(took) > paisa(summary.orderDue));
-  const left = summary ? Math.max(0, paisa(summary.orderDue) - paisa(took)) / 100 : 0;
-  // nothing to take (all returned / already paid): the money step is done by itself
-  const moneyChosen = collected !== "" || (!!summary && summary.orderDue === 0);
+  // the shop may also pay its old due now: up to this order + old due
+  const tooMuch = !!summary && (!Number.isFinite(took) || took < 0 || paisa(took) > paisa(summary.totalDue));
+  const forOrder = summary ? Math.min(paisa(took), paisa(summary.orderDue)) / 100 : 0;
+  const forOld = summary ? Math.max(0, paisa(took) - paisa(summary.orderDue)) / 100 : 0;
+  const leftOrder = summary ? Math.max(0, paisa(summary.orderDue) - paisa(took)) / 100 : 0;
+  const leftAll = summary ? Math.max(0, paisa(summary.totalDue) - paisa(took)) / 100 : 0;
+  // nothing to take (all returned + no old due / already paid): the money step is done by itself
+  const moneyChosen = collected !== "" || (!!summary && summary.totalDue === 0);
 
   const confirm = async () => {
     if (!moneyChosen) return toast.error("Choose how much money you took");
-    if (tooMuch) return toast.error(`Only ${taka(summary!.orderDue)} can be taken for this order`);
+    if (tooMuch) return toast.error(`The shop owes ${taka(summary!.totalDue)} in all. You cannot take more.`);
     setSaving(true);
     const r = await fetch(`/api/rider/orders/${id}/complete`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items, collected: summary && summary.orderDue === 0 ? 0 : took }),
+      body: JSON.stringify({ items, collected: summary && summary.totalDue === 0 ? 0 : took }),
     });
     const d = await r.json().catch(() => ({}));
     setSaving(false);
@@ -139,9 +156,16 @@ export default function DeliverPage({ params }: { params: Promise<{ id: string }
         <h1 className="text-2xl font-bold">{done.status === "RETURNED" ? "Order returned" : "Delivered"}</h1>
         <div className="rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-slate-100">
           <Row label="Collected now" value={taka(done.collected)} strong />
+          {(done.forOldDue ?? 0) > 0 && (
+            <>
+              <Row label="· for this order" value={taka(done.forOrder ?? 0)} />
+              <Row label="· for old due" value={taka(done.forOldDue ?? 0)} />
+            </>
+          )}
           {done.status === "DELIVERED" && <Row label="Left due on this order" value={done.orderDueAfter > 0 ? taka(done.orderDueAfter) : "Nothing"} />}
+          {done.previousDue > 0 && <Row label="Old due left" value={(done.previousDueAfter ?? done.previousDue) > 0 ? taka(done.previousDueAfter ?? done.previousDue) : "Nothing"} />}
           <Row label="Shop owes in total" value={done.dueAfter > 0 ? taka(done.dueAfter) : "Nothing"} />
-          {done.dueAfter > 0 && <p className="pt-1 text-xs text-slate-500">The office will receive the due (bank, or cash you bring).</p>}
+          {done.dueAfter > 0 && <p className="pt-1 text-xs text-slate-500">You can take the rest at the next delivery, or the office receives it (bank, or cash you bring).</p>}
         </div>
         <button onClick={() => router.push("/orders")} className="w-full rounded-xl bg-gradient-to-r from-[#156A98] to-[#0F9D8F] py-3.5 font-semibold text-white">
           Next order
@@ -236,23 +260,27 @@ export default function DeliverPage({ params }: { params: Promise<{ id: string }
               <span className="text-xl font-bold text-[#0b5d55]">{taka(summary.orderDue)}</span>
             </div>
             {summary.previousDue > 0 && (
-              <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-100">
-                Old due {taka(summary.previousDue)}: the office receives it. If the shop gives you money for it, take it to the office.
-              </p>
+              <>
+                <Row label="Old due (earlier orders)" value={`+ ${taka(summary.previousDue)}`} />
+                <div className="flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2.5 ring-1 ring-amber-100">
+                  <span className="font-semibold text-amber-900">Shop owes in all</span>
+                  <span className="text-xl font-bold text-amber-900">{taka(summary.totalDue)}</span>
+                </div>
+              </>
             )}
           </div>
         )}
 
-        {summary && summary.orderDue > 0 && (
+        {summary && summary.totalDue > 0 && (
           <>
-            <label className="mt-4 block text-sm font-medium text-slate-700">Money you took for this order</label>
+            <label className="mt-4 block text-sm font-medium text-slate-700">Money you took{summary.previousDue > 0 ? " (this order and old due)" : " for this order"}</label>
             <div className="mt-1 flex gap-2">
               <input
                 type="number"
                 inputMode="decimal"
                 step="0.01"
                 min="0"
-                max={summary.orderDue}
+                max={summary.totalDue}
                 value={collected}
                 onChange={(e) => setCollected(e.target.value)}
                 placeholder="0"
@@ -260,11 +288,18 @@ export default function DeliverPage({ params }: { params: Promise<{ id: string }
               />
             </div>
             <div className="mt-2 flex flex-wrap gap-2 text-sm">
-              <Chip on={collected !== "" && paisa(Number(collected)) === paisa(summary.orderDue)} onClick={() => setCollected(String(summary.orderDue))}>
-                Full paid {taka(summary.orderDue)}
-              </Chip>
+              {summary.orderDue > 0 && (
+                <Chip on={collected !== "" && paisa(Number(collected)) === paisa(summary.orderDue)} onClick={() => setCollected(String(summary.orderDue))}>
+                  {summary.previousDue > 0 ? "This order" : "Full paid"} {taka(summary.orderDue)}
+                </Chip>
+              )}
+              {summary.previousDue > 0 && (
+                <Chip on={collected !== "" && paisa(Number(collected)) === paisa(summary.totalDue)} onClick={() => setCollected(String(summary.totalDue))}>
+                  {summary.orderDue > 0 ? "Order + old due" : "All old due"} {taka(summary.totalDue)}
+                </Chip>
+              )}
               <Chip
-                on={collected !== "" && Number(collected) > 0 && paisa(Number(collected)) < paisa(summary.orderDue)}
+                on={collected !== "" && Number(collected) > 0 && paisa(Number(collected)) !== paisa(summary.orderDue) && paisa(Number(collected)) !== paisa(summary.totalDue)}
                 onClick={() => {
                   setCollected("");
                   (document.querySelector('input[type="number"]') as HTMLInputElement | null)?.focus();
@@ -281,18 +316,30 @@ export default function DeliverPage({ params }: { params: Promise<{ id: string }
         {previewError ? (
           <p className="mt-2 text-sm text-red-600">{previewError}</p>
         ) : tooMuch ? (
-          <p className="mt-2 text-sm font-medium text-red-600">Only {taka(summary!.orderDue)} can be taken for this order. Old dues are received by the office.</p>
+          <p className="mt-2 text-sm font-medium text-red-600">The shop owes {taka(summary!.totalDue)} in all. You cannot take more.</p>
         ) : (
           summary &&
           collected !== "" &&
-          summary.orderDue > 0 && (
-            <p className={`mt-2 text-sm font-medium ${left > 0 ? "text-amber-700" : "text-green-700"}`}>
-              {left > 0 ? `${taka(left)} of this order stays due` : "This order is fully paid"}
-            </p>
+          summary.totalDue > 0 && (
+            <div className="mt-2 space-y-0.5 text-sm font-medium">
+              {forOld > 0 && (
+                <p className="text-slate-700">
+                  {taka(forOrder)} for this order + {taka(forOld)} for old due
+                </p>
+              )}
+              <p className={leftAll > 0 ? "text-amber-700" : "text-green-700"}>
+                {summary.orderDue > 0 && (leftOrder > 0 ? `${taka(leftOrder)} of this order stays due` : "This order is fully paid")}
+                {summary.orderDue > 0 && summary.previousDue > 0 ? " · " : ""}
+                {summary.previousDue > 0 && (leftAll > 0 ? `shop still owes ${taka(leftAll)}` : "shop owes nothing now")}
+              </p>
+            </div>
           )
         )}
-        {summary && summary.orderDue === 0 && (
+        {summary && summary.orderDue === 0 && summary.previousDue === 0 && (
           <p className="mt-3 text-sm text-slate-600">{allBack ? "Nothing to take: the whole order came back." : "Nothing to take: this order is already paid."}</p>
+        )}
+        {summary && summary.orderDue === 0 && summary.previousDue > 0 && (
+          <p className="mt-3 text-sm text-slate-600">{allBack ? "The whole order came back." : "This order is already paid."} You can still take the old due.</p>
         )}
       </section>
 
@@ -302,7 +349,7 @@ export default function DeliverPage({ params }: { params: Promise<{ id: string }
           disabled={saving || !summary || !!previewError || !moneyChosen || tooMuch}
           className={`w-full rounded-2xl py-4 text-lg font-bold text-white shadow-lg transition disabled:bg-none disabled:bg-slate-400 ${allBack ? "bg-red-600" : "bg-gradient-to-r from-[#156A98] to-[#0F9D8F]"}`}
         >
-          {saving ? "Saving…" : !moneyChosen ? "Choose the money first" : allBack ? "Confirm return" : `Confirm delivery · took ${taka(summary && summary.orderDue === 0 ? 0 : took)}`}
+          {saving ? "Saving…" : !moneyChosen ? "Choose the money first" : allBack ? "Confirm return" : `Confirm delivery · took ${taka(summary && summary.totalDue === 0 ? 0 : took)}`}
         </button>
       </div>
     </div>

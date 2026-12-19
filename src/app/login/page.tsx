@@ -1,4 +1,5 @@
 "use client";
+import {InstallCard} from "@/components/rider/InstallApp";
 import {FormEvent,useEffect,useState} from "react";
 import Link from "next/link";
 export default function Login(){
@@ -39,6 +40,7 @@ export default function Login(){
       {error && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       <button disabled={busy} className="w-full rounded-xl bg-gradient-to-r from-[#156A98] to-[#0F9D8F] p-3.5 font-semibold text-white shadow-md disabled:opacity-60">{busy?"Signing in…":"Sign in"}</button>
       <Link className="mt-5 block text-center text-sm font-medium text-[#156A98]" href="/register/delivery-boy">Create a delivery account</Link>
+      <InstallCard />
     </form>
   </main>
 }

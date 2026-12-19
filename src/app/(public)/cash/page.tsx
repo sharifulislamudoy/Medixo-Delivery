@@ -1,6 +1,6 @@
 "use client";
 // Today: cash in my hand, what I delivered, today's deliveries left due, boxes to hand back,
-// and what shops on my route still owe (to see only: the office receives dues).
+// and what shops on my route still owe (old dues can be taken at the shop's next delivery).
 import { useEffect, useState } from "react";
 import { Banknote, Phone, RotateCcw, Truck, Wallet } from "lucide-react";
 import { taka } from "@/lib/money";
@@ -122,7 +122,7 @@ export default function CashPage() {
           </h2>
           {d && <span className="text-sm font-semibold text-amber-700">{taka(d.total)}</span>}
         </div>
-        <p className="mb-2 text-xs text-slate-500">The office receives dues (bank or office). If a shop gives you money for a due, take it to the office and they will write it down.</p>
+        <p className="mb-2 text-xs text-slate-500">A shop can pay its old due when you deliver its next order: enter the money on the delivery screen. Money given at another time: take it to the office and they will write it down.</p>
         {d && d.customers.length === 0 && <p className="py-4 text-sm text-slate-500">No shop owes money. 🎉</p>}
         <ul className="divide-y">
           {d?.customers.map((c) => (

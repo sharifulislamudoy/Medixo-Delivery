@@ -3,7 +3,7 @@ import {backend,cookieName,role} from "./lib/config";
 export async function proxy(req:NextRequest){
   const path=req.nextUrl.pathname;
   if(path==="/login" || path==="/register/delivery-boy" || path.startsWith("/api/") || path.startsWith("/_next/") ||
-    ["/favicon.ico","/Logo.png","/manifest.json","/og-image.jpg"].includes(path) || path.startsWith("/icons/"))
+    ["/favicon.ico","/Logo.png","/manifest.json","/og-image.jpg","/sw.js"].includes(path) || path.startsWith("/icons/"))
     return NextResponse.next();
   const token=req.cookies.get(cookieName)?.value;
   if(token){

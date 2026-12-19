@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Banknote, History, LogOut, Package, Trophy, Wallet } from "lucide-react";
 import { signOut, useSession } from "@/lib/session-client";
+import { InstallButton } from "./InstallApp";
 
 const NAV = [
   { href: "/orders", label: "Orders", icon: Package },
@@ -45,6 +46,7 @@ export default function RiderShell({ children }: { children: React.ReactNode }) 
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            <InstallButton />
             <span className="hidden text-right text-sm sm:block">
               <span className="block font-medium text-slate-800">{data?.user?.name}</span>
             </span>
