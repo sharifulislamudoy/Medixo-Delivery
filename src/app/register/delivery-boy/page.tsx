@@ -6,6 +6,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import toast from "react-hot-toast";
 import PasswordRules, { isStrongPassword } from "@/components/PasswordRules";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function DeliveryBoyRegisterPage() {
   const router = useRouter();
@@ -138,7 +139,7 @@ export default function DeliveryBoyRegisterPage() {
                 type="tel"
                 value={form.phone}
                 onChange={handleChange}
-                placeholder="+1234567890"
+                placeholder="01712345678 or +8801712345678"
                 className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F9D8F]/50 focus:border-[#0F9D8F] transition-all duration-200 text-black"
                 required
               />
@@ -149,10 +150,10 @@ export default function DeliveryBoyRegisterPage() {
               <label htmlFor="password" className="block text-sm font-medium text-gray-700">
                 Password
               </label>
-              <input
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
+                autoComplete="new-password"
                 value={form.password}
                 onChange={handleChange}
                 placeholder="••••••••"

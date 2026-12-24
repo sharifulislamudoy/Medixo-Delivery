@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Minus, PackageX, Phone, Plus, RotateCcw, Undo2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { paisa, taka } from "@/lib/money";
+import ShopPinBox from "@/components/rider/ShopPinBox";
 
 type Line = {
   id: string;
@@ -29,10 +30,13 @@ type Loaded = {
     customerShopName: string | null;
     customerPhone: string;
     customerAddress: string;
+    userId: string;
     items: Line[];
   };
   previousDue: number;
   advance: number;
+  shopLocation: { lat: number; lng: number; accuracy: number | null } | null;
+  locationSuggestedAt: string | null;
 };
 type Invoice = { gross: number; ourSide: number; customerReturns: number; billed: number; offerApplies: boolean; discount: number; total: number };
 type Summary = {
@@ -191,6 +195,7 @@ export default function DeliverPage({ params }: { params: Promise<{ id: string }
             <Phone size={15} /> Call
           </a>
         </div>
+        <ShopPinBox userId={o.userId} address={o.customerAddress} location={data.shopLocation ?? null} suggestedAt={data.locationSuggestedAt ?? null} />
       </section>
 
       {/* 1. Items */}

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Banknote, History, LogOut, Package, Trophy, Wallet } from "lucide-react";
 import { signOut, useSession } from "@/lib/session-client";
 import { InstallButton } from "./InstallApp";
+import { LiveLocationChip, LiveLocationProvider } from "./LiveLocation";
 
 const NAV = [
   { href: "/orders", label: "Orders", icon: Package },
@@ -20,6 +21,8 @@ export default function RiderShell({ children }: { children: React.ReactNode }) 
   const active = (href: string) => path === href || path.startsWith(href + "/");
   const initial = data?.user?.name?.charAt(0).toUpperCase() ?? "R";
   return (
+    // while signed in and the app is open, the phone's position goes to the office's live map
+    <LiveLocationProvider enabled={!!data?.user}>
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="sticky top-0 z-40 bg-white/95 shadow-sm backdrop-blur">
         <div className="h-1 w-full bg-gradient-to-r from-[#156A98] via-[#0F9D8F] to-[#156A98]" />
@@ -46,6 +49,7 @@ export default function RiderShell({ children }: { children: React.ReactNode }) 
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            <LiveLocationChip />
             <InstallButton />
             <span className="hidden text-right text-sm sm:block">
               <span className="block font-medium text-slate-800">{data?.user?.name}</span>
@@ -73,5 +77,6 @@ export default function RiderShell({ children }: { children: React.ReactNode }) 
         </div>
       </nav>
     </div>
+    </LiveLocationProvider>
   );
 }
