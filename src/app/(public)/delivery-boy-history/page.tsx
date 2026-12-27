@@ -2,11 +2,12 @@
 // My finished deliveries in a month: status, amount, money taken on that visit, paid / due.
 import { useEffect, useState } from "react";
 import { CalendarDays } from "lucide-react";
+import OrderTable from "@/components/rider/OrderTable";
 import { taka } from "@/lib/money";
 
 type H = {
   month: string;
-  orders: { id: string; invoiceNo: string; orderDate: string; status: string; paymentStatus: string; totalAmount: number; customerName: string; customerShopName: string | null; collectedHere: number }[];
+  orders: { id: string; invoiceNo: string; orderDate: string; status: string; paymentStatus: string; totalAmount: number; customerName: string; customerShopName: string | null; customerPhone: string; customerAddress: string; items: number; collectedHere: number }[];
 };
 const PAY: Record<string, string> = { PAID: "bg-green-100 text-green-800", PARTIAL_PAID: "bg-amber-100 text-amber-800", DUE: "bg-red-100 text-red-700" };
 
@@ -35,27 +36,22 @@ export default function HistoryPage() {
         <Stat label="Value" value={taka(total)} />
         <Stat label="Collected" value={taka(collected / 100)} />
       </div>
-      <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
-        {!h && <div className="h-40 animate-pulse" />}
-        {h && h.orders.length === 0 && <p className="p-8 text-center text-slate-500">No deliveries in this month.</p>}
-        <ul className="divide-y">
-          {h?.orders.map((o) => (
-            <li key={o.id} className="flex items-center justify-between gap-3 px-4 py-3">
-              <div className="min-w-0">
-                <p className="truncate font-medium text-slate-900">{o.customerShopName || o.customerName}</p>
-                <p className="text-xs text-slate-500">
-                  #{o.invoiceNo} · {new Date(o.orderDate).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
-                  {o.collectedHere > 0 && <> · took {taka(o.collectedHere)}</>}
-                </p>
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="font-semibold text-slate-900">{o.status === "RETURNED" ? "Returned" : taka(o.totalAmount)}</p>
-                {o.status === "DELIVERED" && <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${PAY[o.paymentStatus]}`}>{o.paymentStatus.replace("_", " ").toLowerCase()}</span>}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {!h && <div className="h-40 animate-pulse rounded-2xl bg-white" />}
+      {h && h.orders.length === 0 && <p className="rounded-2xl bg-white p-8 text-center text-slate-500 shadow-sm ring-1 ring-slate-100">No deliveries in this month.</p>}
+      {h && h.orders.length > 0 && (
+        <OrderTable
+          orders={h.orders}
+          note={(o) => (
+            <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${o.status === "RETURNED" ? "bg-slate-100 text-slate-600" : PAY[o.paymentStatus]}`}>
+              {o.status === "RETURNED" ? "returned" : o.paymentStatus.replace("_", " ").toLowerCase()}
+            </span>
+          )}
+          details={(o) => [
+            ["Order date", new Date(o.orderDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })],
+            ["Collected", taka(o.collectedHere)],
+          ]}
+        />
+      )}
     </div>
   );
 }

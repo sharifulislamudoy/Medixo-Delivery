@@ -4,16 +4,19 @@ import { useEffect, useState } from "react";
 import { useSession } from "@/lib/session-client";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
+import { taka } from "@/lib/money";
 import toast from "react-hot-toast";
 
 interface EarningData {
   month: string;
   name: string;
   vehicle: string | null;
-  deliveryCode: string;
+  deliveryCode: string | null;
   totalDeliveredValue: number;
   deliveryCount: number;
-  perDeliveryBonus: number;
+  target: number;
+  percent: number;
+  aboveTarget: number;
   baseSalary: number;
   thresholdBonus: number;
   totalEarnings: number;
@@ -96,7 +99,7 @@ export default function DeliveryBoyEarningPage() {
             <h2 className="text-lg font-semibold text-gray-700 mb-2">Delivery Info</h2>
             <p><span className="font-medium text-gray-600">Name:</span> <span className="text-gray-600">{data.name}</span></p>
             <p><span className="font-medium text-gray-600">Vehicle:</span> <span className="text-gray-600">{data.vehicle || "—"}</span></p>
-            <p><span className="font-medium text-gray-600">Delivery Code:</span> <span className="text-gray-600">{data.deliveryCode}</span></p>
+            <p><span className="font-medium text-gray-600">Delivery Code:</span> <span className="text-gray-600">{data.deliveryCode || "—"}</span></p>
             <p><span className="font-medium text-gray-600">Month:</span> <span className="text-gray-600">{data.month}</span></p>
           </div>
           <div>
@@ -106,7 +109,7 @@ export default function DeliveryBoyEarningPage() {
           </div>
         </div>
 
-        <div className="border-t pt-4">
+        <div className="border-t border-slate-200 pt-4">
           <h2 className="text-lg font-semibold text-gray-700 mb-2">Earnings Breakdown</h2>
           <div className="space-y-2">
             <div className="flex justify-between">
@@ -114,16 +117,19 @@ export default function DeliveryBoyEarningPage() {
               <span className="font-medium text-gray-600">৳{data.baseSalary.toFixed(2)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-600">Per‑Delivery Bonus ({data.deliveryCount} × {data.vehicle === "BIKE" ? "10" : data.vehicle === "CYCLE" ? "5" : "0"})</span>
-              <span className="font-medium text-gray-600">৳{data.perDeliveryBonus.toFixed(2)}</span>
+              <span className="text-gray-600">Monthly Target</span>
+              <span className="font-medium text-gray-600">{taka(data.target)}</span>
             </div>
-            {data.thresholdBonus > 0 && (
-              <div className="flex justify-between text-green-600">
-                <span>Threshold Bonus (≥ 12,00,000 ৳)</span>
-                <span className="font-bold">+ ৳{data.thresholdBonus.toFixed(2)}</span>
-              </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-gray-600">Threshold Bonus ({data.percent}% of {taka(data.aboveTarget)} above target)</span>
+              <span className="font-medium text-gray-600">{taka(data.thresholdBonus)}</span>
+            </div>
+            {data.aboveTarget === 0 && (
+              <p className="text-sm text-gray-500">
+                {taka(Math.max(0, data.target - data.totalDeliveredValue))} more to reach the target. After that you earn {data.percent}% of everything you deliver.
+              </p>
             )}
-            <div className="flex justify-between text-lg font-bold pt-2 border-t">
+            <div className="flex justify-between text-lg font-bold pt-2 border-t border-slate-200">
               <span className="text-black">Total Earnings</span>
               <span className="text-[#0F9D8F]">৳{data.totalEarnings.toFixed(2)}</span>
             </div>
