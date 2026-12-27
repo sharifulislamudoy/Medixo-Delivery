@@ -36,7 +36,7 @@ export default function Login(){
       </div>
       <h1 className="mb-1 text-xl font-bold">Sign in</h1>
       <p className="mb-6 text-sm text-slate-500">Today&apos;s deliveries, cash and earnings in one place.</p>
-      <label className="mb-4 block text-sm font-medium text-slate-700">Phone number<div className="mt-1"><PhoneInput className="block w-full rounded-xl border border-slate-200 p-3 text-base outline-none focus:border-[#0F9D8F] focus:ring-2 focus:ring-[#0F9D8F]/30" name="phone" autoComplete="username" required/></div></label>
+      <label className="mb-4 block text-sm font-medium text-slate-700">Phone number<div className="mt-1"><PhoneInput className="block w-full rounded-xl border border-slate-200 p-3 text-base outline-none focus:border-[#0F9D8F] focus:ring-2 focus:ring-[#0F9D8F]/30" name="phone" signIn autoComplete="username" required/></div></label>
       <label className="mb-5 block text-sm font-medium text-slate-700">Password<div className="mt-1"><PasswordInput className="block w-full rounded-xl border border-slate-200 p-3 text-base outline-none focus:border-[#0F9D8F] focus:ring-2 focus:ring-[#0F9D8F]/30" name="password" autoComplete="current-password" required/></div></label>
       {notice && !error && <p role="status" className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{notice}</p>}
       {error && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
