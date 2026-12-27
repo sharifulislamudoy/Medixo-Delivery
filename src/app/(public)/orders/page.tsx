@@ -1,12 +1,12 @@
 "use client";
-// Today's deliveries: one card per order, the shop's old due shown, tap to deliver.
+// Today's deliveries: one table row per order. Tap the customer for details, the invoice to deliver.
 // With the shop's pin: distance from here, nearest first, a map of all stops, and Directions (Google Maps).
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { ChevronRight, List, Map as MapIcon, MapPin, Navigation, Package, Phone, RefreshCw, Search } from "lucide-react";
+import { List, Map as MapIcon, Package, RefreshCw, Search } from "lucide-react";
 import { taka } from "@/lib/money";
 import { directionsUrl, distanceM, showDistance } from "@/components/map/geo";
+import OrderTable from "@/components/rider/OrderTable";
 import { useLiveLocation } from "@/components/rider/LiveLocation";
 
 const MapView = dynamic(() => import("@/components/map/MapView"), { ssr: false, loading: () => <div className="h-[60vh] animate-pulse rounded-xl bg-slate-200" /> });
@@ -21,6 +21,8 @@ type Order = {
   totalAmount: number;
   items: number;
   previousDue: number;
+  /** its delivery code; not mine = an extra delivery the admin gave me */
+  route: string | null;
   /** the shop's pin, if it has one */
   location: { lat: number; lng: number; accuracy: number | null } | null;
 };
@@ -103,7 +105,7 @@ export default function OrdersPage() {
 
       {error && <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">Could not load orders. Check the internet and tap refresh.</p>}
       {!data && !error && [0, 1, 2].map((i) => <div key={i} className="h-36 animate-pulse rounded-2xl bg-white" />)}
-      {data && !data.code && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">You have no delivery route yet. Ask the admin to assign one.</p>}
+      {data && !data.code && data.orders.length === 0 && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">You have no delivery route yet. Ask the admin to assign one.</p>}
       {data?.code && list.length === 0 && (
         <div className="rounded-2xl bg-white p-10 text-center text-slate-500">
           <Package className="mx-auto mb-2 text-slate-300" size={40} />
@@ -111,49 +113,23 @@ export default function OrdersPage() {
         </div>
       )}
 
-      <div className="grid gap-3 md:grid-cols-2">
-        {list.map((o) => (
-          <div key={o.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="truncate text-lg font-semibold text-slate-900">{o.customerShopName || o.customerName}</h2>
-                {o.customerShopName && <p className="truncate text-sm text-slate-500">{o.customerName}</p>}
-              </div>
-              <div className="flex shrink-0 gap-1.5">
-                <a href={directionsUrl(o.location, o.customerAddress)} target="_blank" rel="noopener" className="flex items-center gap-1.5 rounded-full bg-[#156A98]/10 px-3 py-1.5 text-sm font-medium text-[#156A98]">
-                  <Navigation size={15} /> Directions
-                </a>
-                <a href={`tel:${o.customerPhone}`} className="flex items-center gap-1.5 rounded-full bg-[#0F9D8F]/10 px-3 py-1.5 text-sm font-medium text-[#0b7268]">
-                  <Phone size={15} /> Call
-                </a>
-              </div>
-            </div>
-            <p className="mt-2 flex items-start gap-1.5 text-sm text-slate-600">
-              <MapPin size={15} className="mt-0.5 shrink-0 text-slate-400" /> {o.customerAddress}
-            </p>
-            <p className="mt-1 text-xs">
-              {o.location ? (
-                o.away != null ? <span className="font-semibold text-[#156A98]">{showDistance(o.away)} away</span> : <span className="text-slate-500">Map location saved</span>
-              ) : (
-                <span className="text-amber-700">No map location yet: Directions searches the address</span>
-              )}
-            </p>
-            <div className="mt-3 flex items-end justify-between gap-3 border-t border-dashed border-slate-200 pt-3">
-              <div className="text-sm text-slate-500">
-                #{o.invoiceNo} · {o.items} item(s)
-                {o.previousDue > 0 && <div className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">Old due {taka(o.previousDue)}</div>}
-              </div>
-              <div className="text-right">
-                <div className="text-xs text-slate-500">This order</div>
-                <div className="text-xl font-bold text-slate-900">{taka(o.totalAmount)}</div>
-              </div>
-            </div>
-            <Link href={`/orders/${o.id}`} className="mt-3 flex items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-[#156A98] to-[#0F9D8F] py-3 font-semibold text-white active:scale-[0.99]">
-              Deliver <ChevronRight size={18} />
-            </Link>
-          </div>
-        ))}
-      </div>
+      {list.length > 0 && (
+        <OrderTable
+          deliver
+          orders={list}
+          note={(o) => (
+            <>
+              {o.previousDue > 0 && <span className="block text-[11px] font-medium text-amber-700">+ old due</span>}
+              {o.route && o.route !== data?.code && <span className="block text-[11px] font-medium text-[#156A98]">Extra {o.route}</span>}
+            </>
+          )}
+          details={(o) => [
+            ["Old due", taka(o.previousDue)],
+            ["Route", o.route ?? "—"],
+            ["Distance", o.away != null ? showDistance(o.away) : o.location ? "Map location saved" : "No map location yet: Directions searches the address"],
+          ]}
+        />
+      )}
     </div>
   );
 }
