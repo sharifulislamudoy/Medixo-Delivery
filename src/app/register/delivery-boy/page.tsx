@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import toast from "react-hot-toast";
 import PasswordRules, { isStrongPassword } from "@/components/PasswordRules";
 import PasswordInput from "@/components/PasswordInput";
+import PhoneInput from "@/components/PhoneInput";
 
 export default function DeliveryBoyRegisterPage() {
   const router = useRouter();
@@ -133,13 +134,10 @@ export default function DeliveryBoyRegisterPage() {
               <label htmlFor="phone" className="block text-sm font-medium text-gray-700">
                 Phone Number
               </label>
-              <input
+              <PhoneInput
                 id="phone"
-                name="phone"
-                type="tel"
                 value={form.phone}
-                onChange={handleChange}
-                placeholder="01712345678 or +8801712345678"
+                onChange={(phone) => setForm((f) => ({ ...f, phone }))}
                 className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F9D8F]/50 focus:border-[#0F9D8F] transition-all duration-200 text-black"
                 required
               />
