@@ -71,7 +71,7 @@ export function LiveLocationChip() {
   const { status } = useLiveLocation();
   if (status === "on")
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700" title="The office can see where you are while this app is open">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700" title="The office can see where you are while this app is open">
         <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" /></span>
         <MapPin size={13} /> Live
       </span>
@@ -79,7 +79,7 @@ export function LiveLocationChip() {
   if (status === "starting") return null;
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700"
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700"
       title={status === "blocked" ? "Location is blocked: allow location for this app in the phone's settings" : "Turn on GPS (Location)"}
     >
       <MapPinOff size={13} /> {status === "blocked" ? "Location off" : "No GPS"}

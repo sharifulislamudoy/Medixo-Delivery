@@ -187,7 +187,7 @@ export default function DeliverPage({ params }: { params: Promise<{ id: string }
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs text-slate-500">#{o.invoiceNo}</p>
-            <h1 className="truncate text-xl font-bold">{o.customerShopName || o.customerName}</h1>
+            <h1 className="break-words text-lg font-bold leading-snug sm:text-xl">{o.customerShopName || o.customerName}</h1>
             {o.customerShopName && <p className="text-sm text-slate-500">{o.customerName}</p>}
             <p className="mt-1 text-sm text-slate-600">{o.customerAddress}</p>
           </div>
@@ -218,7 +218,7 @@ export default function DeliverPage({ params }: { params: Promise<{ id: string }
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={l.product.image} alt="" className="h-12 w-12 shrink-0 rounded-lg bg-slate-50 object-contain" loading="lazy" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-slate-900">{l.product.name}</p>
+                    <p className="break-words font-medium leading-snug text-slate-900">{l.product.name}</p>
                     <p className="text-sm text-slate-500">
                       {k} × {taka(l.price)}
                       {l.shortQuantity > 0 && <span className="text-orange-600"> · {l.shortQuantity} not bought</span>}
@@ -348,7 +348,7 @@ export default function DeliverPage({ params }: { params: Promise<{ id: string }
         )}
       </section>
 
-      <div className="sticky bottom-20 z-30 md:bottom-4">
+      <div className="sticky bottom-20 z-30 lg:bottom-4">
         <button
           onClick={confirm}
           disabled={saving || !summary || !!previewError || !moneyChosen || tooMuch}
