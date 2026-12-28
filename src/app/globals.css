@@ -24,3 +24,10 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* a field or list is never wider than the box it is in */
+@layer base {
+  :is(input, select, textarea, label, video) {
+    max-width: 100%;
+  }
+}

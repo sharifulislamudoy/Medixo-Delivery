@@ -1,7 +1,7 @@
 "use client";
 // Deliveries as a table that fits a phone: serial, invoice, customer, items, amount.
 // Tap the customer for the name, shop, phone, address and everything else.
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Navigation, Phone, X } from "lucide-react";
 import Modal from "@/components/ui/Modal";
@@ -29,6 +29,9 @@ type Props<T> = {
   deliver?: boolean;
 };
 
+/** A long invoice number breaks after a dash, never inside the digits. */
+const breakable = (invoiceNo: string) => invoiceNo.split("-").map((part, i) => <Fragment key={i}>{i > 0 && <>-<wbr /></>}{part}</Fragment>);
+
 export default function OrderTable<T extends OrderRow>({ orders, note, details, deliver }: Props<T>) {
   const [open, setOpen] = useState<T | null>(null);
   return (
@@ -36,10 +39,10 @@ export default function OrderTable<T extends OrderRow>({ orders, note, details, 
       <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
         <table className="w-full table-fixed text-[13px] sm:text-sm">
           <colgroup>
-            <col className="w-8 sm:w-14" />
-            <col className="w-[18%]" />
+            <col className="w-7 sm:w-14" />
+            <col className="w-[23%] sm:w-[20%]" />
             <col />
-            <col className="w-11 sm:w-20" />
+            <col className="w-10 sm:w-20" />
             <col className="w-[25%]" />
           </colgroup>
           <thead className="bg-slate-100 text-left text-[11px] uppercase text-slate-500">
@@ -55,11 +58,11 @@ export default function OrderTable<T extends OrderRow>({ orders, note, details, 
             {orders.map((o, i) => (
               <tr key={o.id}>
                 <td className="py-3 pl-3 text-slate-500">{i + 1}</td>
-                <td className="break-words px-1.5 py-3 font-medium text-slate-900">
-                  {deliver ? <Link href={`/orders/${o.id}`} className="text-[#156A98] underline underline-offset-2">{o.invoiceNo}</Link> : o.invoiceNo}
+                <td className="break-words px-1.5 py-3 text-xs font-medium text-slate-900 sm:text-sm">
+                  {deliver ? <Link href={`/orders/${o.id}`} className="text-[#156A98] underline underline-offset-2">{breakable(o.invoiceNo)}</Link> : breakable(o.invoiceNo)}
                 </td>
                 <td className="p-0">
-                  <button onClick={() => setOpen(o)} className="w-full break-words px-1.5 py-3 text-left font-semibold text-[#0b7268] active:bg-slate-100">{o.customerName}</button>
+                  <button onClick={() => setOpen(o)} className="w-full break-words px-1.5 py-3 text-left text-xs font-semibold sm:text-sm text-[#0b7268] active:bg-slate-100">{o.customerName}</button>
                 </td>
                 <td className="px-1 py-3 text-center text-slate-700">{o.items}</td>
                 <td className="py-3 pl-1 pr-3 text-right font-bold text-slate-900">

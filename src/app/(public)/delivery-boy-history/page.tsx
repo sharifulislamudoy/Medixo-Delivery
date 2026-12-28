@@ -59,7 +59,7 @@ export default function HistoryPage() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl bg-white py-3 shadow-sm ring-1 ring-slate-100">
-      <div className="text-lg font-bold text-slate-900">{value}</div>
+      <div className="text-sm font-bold text-slate-900 min-[360px]:text-base sm:text-lg">{value}</div>
       <div className="text-[11px] uppercase tracking-wide text-slate-500">{label}</div>
     </div>
   );
